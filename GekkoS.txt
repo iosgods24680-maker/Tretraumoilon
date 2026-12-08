@@ -1046,6 +1046,30 @@ infoText.Parent = infoCard
 addActionRow(pageInfo, "Open Discord Popup", "DISCORD", function()
 	discordPopup.Visible = true
 end)
+-- ==========================================
+-- TAB MORE GAMES
+-- ==========================================
+local pageMoreGames = createOrangeTab("More Games", false)
+
+local demoGames = {
+	{ Name = "Dead Rails Demo", Tag = "PLAY", Note = "Mở thông báo demo Dead Rails" },
+	{ Name = "Blox Fruits Demo", Tag = "PLAY", Note = "Mở thông báo demo Blox Fruits" },
+	{ Name = "Parkour Obby Demo", Tag = "TP OBBY", Note = "Bay nhẹ lên cao để test Obby" },
+	{ Name = "Tycoon Showcase", Tag = "DEMO", Note = "Mở thông báo demo Tycoon" }
+}
+
+for _, item in ipairs(demoGames) do
+	addActionRow(pageMoreGames, item.Name, item.Tag, function()
+		if item.Tag == "TP OBBY" then
+			local root = getRootPart()
+			if root then
+				root.CFrame = root.CFrame + Vector3.new(0, 60, 0)
+			end
+		end
+		notifyDemo(item.Note)
+	end)
+end
+
 
 -- ==========================================
 -- TAB 1: MOVEMENT
