@@ -1047,28 +1047,155 @@ addActionRow(pageInfo, "Open Discord Popup", "DISCORD", function()
 	discordPopup.Visible = true
 end)
 -- ==========================================
--- TAB MORE GAMES
+-- TAB MORE GAMES & BLOX FRUITS SUB-TAB
 -- ==========================================
 local pageMoreGames = createOrangeTab("More Games", false)
+local pageBloxFruits = nil
+local bloxTabBtn = nil
+local bloxTabIndex = nil
+
+local bfStates = {
+	AutoFarmLevel = false
+}
+
+local bfConfig = {
+	FarmRange = 180,
+	HoverOffset = Vector3.new(0, 6, 4),
+	AttackInterval = 0.25
+}
+
+local function getNearestTarget(maxDist)
+	local myRoot = getRootPart()
+	local myChar = player.Character
+	if not myRoot or not myChar then return nil end
+
+	local bestRoot = nil
+	local bestHum = nil
+	local shortest = maxDist or bfConfig.FarmRange
+
+	for _, model in ipairs(workspace:GetDescendants()) do
+		if model:IsA("Model") and model ~= myChar then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			local root = model:FindFirstChild("HumanoidRootPart")
+			if hum and root and hum.Health > 0 then
+				-- Bỏ qua người chơi khác để ưu tiên quái/NPC
+				if not Players:GetPlayerFromCharacter(model) then
+					local dist = (root.Position - myRoot.Position).Magnitude
+					if dist < shortest then
+						shortest = dist
+						bestRoot = root
+						bestHum = hum
+					end
+				end
+			end
+		end
+	end
+
+	return bestRoot, bestHum
+end
+
+task.spawn(function()
+	while task.wait(bfConfig.AttackInterval) do
+		if bfStates.AutoFarmLevel then
+			local myRoot = getRootPart()
+			local char = player.Character
+			if myRoot and char then
+				local targetRoot, targetHum = getNearestTarget(bfConfig.FarmRange)
+				if targetRoot and targetHum then
+					myRoot.CFrame = CFrame.lookAt(
+						targetRoot.Position + bfConfig.HoverOffset,
+						targetRoot.Position
+					)
+
+					local tool = char:FindFirstChildOfClass("Tool")
+					if tool then
+						pcall(function()
+							tool:Activate()
+						end)
+					end
+				end
+			end
+		end
+	end
+end)
+
+local function openBloxFruitsTab()
+	if not pageBloxFruits then
+		pageBloxFruits = createOrangeTab("Blox Fruits", false)
+		bloxTabIndex = #pages
+		bloxTabBtn = tabButtons[bloxTabIndex]
+
+		-- Thẻ ghi chú đang trong giai đoạn phát triển
+		local devCard = Instance.new("Frame")
+		devCard.Size = UDim2.new(1, -12, 0, 56)
+		devCard.BackgroundColor3 = Color3.fromRGB(48, 28, 15)
+		devCard.BorderSizePixel = 0
+		devCard.Parent = pageBloxFruits
+		Instance.new("UICorner", devCard).CornerRadius = UDim.new(0, 7)
+		local devStroke = Instance.new("UIStroke", devCard)
+		devStroke.Color = Color3.fromRGB(235, 125, 42)
+		devStroke.Thickness = 1.2
+
+		local devLabel = Instance.new("TextLabel")
+		devLabel.Size = UDim2.new(1, -16, 1, 0)
+		devLabel.Position = UDim2.new(0, 8, 0, 0)
+		devLabel.BackgroundTransparency = 1
+		devLabel.Text = "⚠ Script đang trong giai đoạn phát triển.\nHiện chỉ mở tính năng Farm Level (NPC/quái gần nhất)."
+		devLabel.TextColor3 = Color3.fromRGB(255, 195, 120)
+		devLabel.Font = Enum.Font.GothamBold
+		devLabel.TextSize = 11
+		devLabel.TextWrapped = true
+		devLabel.TextXAlignment = Enum.TextXAlignment.Left
+		devLabel.Parent = devCard
+
+		-- Tính năng Farm Level dùng được
+		addToggleRow(pageBloxFruits, "Auto Farm Level (Nearest NPC)", false, function(on)
+			bfStates.AutoFarmLevel = on
+			notifyDemo("Blox Fruits Farm Level: " .. (on and "ON" or "OFF"))
+		end)
+
+		addSliderRow(pageBloxFruits, "Farm Scan Range (Studs)", 30, 400, 180, function(val)
+			bfConfig.FarmRange = val
+		end)
+	end
+
+	-- Chuyển thẳng sang tab Blox Fruits vừa bật
+	for i, b in ipairs(tabButtons) do
+		b.BackgroundColor3 = Color3.fromRGB(40, 25, 16)
+		b.TextColor3 = Color3.fromRGB(215, 165, 125)
+		pages[i].Visible = false
+	end
+	if bloxTabBtn and pageBloxFruits then
+		bloxTabBtn.BackgroundColor3 = Color3.fromRGB(185, 85, 24)
+		bloxTabBtn.TextColor3 = Color3.fromRGB(255, 245, 235)
+		pageBloxFruits.Visible = true
+	end
+	notifyDemo("Opened Blox Fruits Tab (In Dev)")
+end
 
 local demoGames = {
-	{ Name = "Dead Rails Demo", Tag = "PLAY", Note = "Mở thông báo demo Dead Rails" },
-	{ Name = "Blox Fruits Demo", Tag = "PLAY", Note = "Mở thông báo demo Blox Fruits" },
-	{ Name = "Parkour Obby Demo", Tag = "TP OBBY", Note = "Bay nhẹ lên cao để test Obby" },
-	{ Name = "Tycoon Showcase", Tag = "DEMO", Note = "Mở thông báo demo Tycoon" }
+	{ Name = "Blox Fruits", Tag = "PLAY", Action = openBloxFruitsTab },
+	{ Name = "Dead Rails Demo", Tag = "PLAY", Action = function()
+		notifyDemo("Dead Rails Demo đang phát triển")
+	end },
+	{ Name = "Parkour Obby Demo", Tag = "TP OBBY", Action = function()
+		local root = getRootPart()
+		if root then root.CFrame = root.CFrame + Vector3.new(0, 60, 0) end
+		notifyDemo("Bay lên test Obby")
+	end },
+	{ Name = "Tycoon Showcase", Tag = "DEMO", Action = function()
+		notifyDemo("Tycoon Showcase đang phát triển")
+	end }
 }
 
 for _, item in ipairs(demoGames) do
 	addActionRow(pageMoreGames, item.Name, item.Tag, function()
-		if item.Tag == "TP OBBY" then
-			local root = getRootPart()
-			if root then
-				root.CFrame = root.CFrame + Vector3.new(0, 60, 0)
-			end
+		if item.Action then
+			item.Action()
 		end
-		notifyDemo(item.Note)
 	end)
 end
+
 
 
 -- ==========================================
