@@ -15,7 +15,7 @@ local mouse = player:GetMouse()
 -- ==========================================
 local HUB_PASSWORD = "8888"
 local DISCORD_INVITE_LINK = "https://discord.gg/your-server-link"
-local GECKO_LOGO_ID = "rbxassetid://0" -- VD: "rbxassetid://1234567890"
+local GECKO_LOGO_ID = "rbxassetid://137752155402179" -- VD: "rbxassetid://1234567890"
 
 if playerGui:FindFirstChild("GekkoSHubUI") then
 	playerGui.GekkoSHubUI:Destroy()
@@ -288,7 +288,7 @@ local function applyGeckoLogo(imageLabel, fallbackText)
 	fallback.TextColor3 = Color3.fromRGB(255, 175, 95)
 	fallback.Font = Enum.Font.GothamBlack
 	fallback.TextSize = 10
-	fallback.Visible = (GECKO_LOGO_ID == "" or GECKO_LOGO_ID == "rbxassetid://0")
+	fallback.Visible = (GECKO_LOGO_ID == "" or GECKO_LOGO_ID == "rbxassetid://137752155402179")
 	fallback.Parent = imageLabel
 end
 
