@@ -1047,45 +1047,49 @@ addActionRow(pageInfo, "Open Discord Popup", "DISCORD", function()
 	discordPopup.Visible = true
 end)
 -- ==========================================
--- TAB MORE GAMES & BLOX FRUITS SUB-TAB
+-- TAB MORE GAMES & BLOX FRUITS
 -- ==========================================
 local pageMoreGames = createOrangeTab("More Games", false)
 local pageBloxFruits = nil
 local bloxTabBtn = nil
-local bloxTabIndex = nil
 
-local bfStates = {
-	AutoFarmLevel = false
-}
+local farmActive = false
+local farmRange = 200
+local farmHeight = 26
+local farmTween = nil
 
-local bfConfig = {
-	FarmRange = 180,
-	HoverOffset = Vector3.new(0, 6, 4),
-	AttackInterval = 0.25
-}
+local function isFriendlyNPC(model)
+	local n = string.lower(model.Name)
+	local skipNames = { "quest", "npc", "giver", "shop", "vendor", "dealer", "boat", "bloxy" }
+	for _, word in ipairs(skipNames) do
+		if string.find(n, word, 1, true) then
+			return true
+		end
+	end
+	if model:FindFirstChildWhichIsA("ProximityPrompt", true) or model:FindFirstChildWhichIsA("ClickDetector", true) then
+		return true
+	end
+	return false
+end
 
-local function getNearestTarget(maxDist)
+local function findNearestMob()
 	local myRoot = getRootPart()
 	local myChar = player.Character
-	if not myRoot or not myChar then return nil end
+	if not myRoot or not myChar then return nil, nil end
 
-	local bestRoot = nil
-	local bestHum = nil
-	local shortest = maxDist or bfConfig.FarmRange
+	local bestRoot, bestHum = nil, nil
+	local bestDist = farmRange
 
-	for _, model in ipairs(workspace:GetDescendants()) do
-		if model:IsA("Model") and model ~= myChar then
-			local hum = model:FindFirstChildOfClass("Humanoid")
-			local root = model:FindFirstChild("HumanoidRootPart")
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("Model") and obj ~= myChar and not Players:GetPlayerFromCharacter(obj) and not isFriendlyNPC(obj) then
+			local hum = obj:FindFirstChildOfClass("Humanoid")
+			local root = obj:FindFirstChild("HumanoidRootPart")
 			if hum and root and hum.Health > 0 then
-				-- Bỏ qua người chơi khác để ưu tiên quái/NPC
-				if not Players:GetPlayerFromCharacter(model) then
-					local dist = (root.Position - myRoot.Position).Magnitude
-					if dist < shortest then
-						shortest = dist
-						bestRoot = root
-						bestHum = hum
-					end
+				local d = (root.Position - myRoot.Position).Magnitude
+				if d < bestDist then
+					bestDist = d
+					bestRoot = root
+					bestHum = hum
 				end
 			end
 		end
@@ -1095,26 +1099,32 @@ local function getNearestTarget(maxDist)
 end
 
 task.spawn(function()
-	while task.wait(bfConfig.AttackInterval) do
-		if bfStates.AutoFarmLevel then
+	while task.wait(0.25) do
+		if farmActive then
 			local myRoot = getRootPart()
 			local char = player.Character
-			if myRoot and char then
-				local targetRoot, targetHum = getNearestTarget(bfConfig.FarmRange)
-				if targetRoot and targetHum then
-					myRoot.CFrame = CFrame.lookAt(
-						targetRoot.Position + bfConfig.HoverOffset,
-						targetRoot.Position
-					)
+			local targetRoot, targetHum = findNearestMob()
+			if myRoot and char and targetRoot and targetHum then
+				local hoverCF = CFrame.lookAt(
+					targetRoot.Position + Vector3.new(0, farmHeight, 0),
+					targetRoot.Position
+				)
+				if farmTween then farmTween:Cancel() end
+				farmTween = TweenService:Create(
+					myRoot,
+					TweenInfo.new(0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+					{ CFrame = hoverCF }
+				)
+				farmTween:Play()
 
-					local tool = char:FindFirstChildOfClass("Tool")
-					if tool then
-						pcall(function()
-							tool:Activate()
-						end)
-					end
+				local tool = char:FindFirstChildOfClass("Tool")
+				if tool then
+					pcall(function() tool:Activate() end)
 				end
 			end
+		elseif farmTween then
+			farmTween:Cancel()
+			farmTween = nil
 		end
 	end
 end)
@@ -1122,44 +1132,44 @@ end)
 local function openBloxFruitsTab()
 	if not pageBloxFruits then
 		pageBloxFruits = createOrangeTab("Blox Fruits", false)
-		bloxTabIndex = #pages
-		bloxTabBtn = tabButtons[bloxTabIndex]
+		bloxTabBtn = tabButtons[#pages]
 
-		-- Thẻ ghi chú đang trong giai đoạn phát triển
-		local devCard = Instance.new("Frame")
-		devCard.Size = UDim2.new(1, -12, 0, 56)
-		devCard.BackgroundColor3 = Color3.fromRGB(48, 28, 15)
-		devCard.BorderSizePixel = 0
-		devCard.Parent = pageBloxFruits
-		Instance.new("UICorner", devCard).CornerRadius = UDim.new(0, 7)
-		local devStroke = Instance.new("UIStroke", devCard)
-		devStroke.Color = Color3.fromRGB(235, 125, 42)
-		devStroke.Thickness = 1.2
+		local statusBox = Instance.new("Frame")
+		statusBox.Size = UDim2.new(1, -12, 0, 52)
+		statusBox.BackgroundColor3 = Color3.fromRGB(48, 28, 15)
+		statusBox.BorderSizePixel = 0
+		statusBox.Parent = pageBloxFruits
+		Instance.new("UICorner", statusBox).CornerRadius = UDim.new(0, 7)
+		local stStroke = Instance.new("UIStroke", statusBox)
+		stStroke.Color = Color3.fromRGB(235, 125, 42)
+		stStroke.Thickness = 1.2
 
-		local devLabel = Instance.new("TextLabel")
-		devLabel.Size = UDim2.new(1, -16, 1, 0)
-		devLabel.Position = UDim2.new(0, 8, 0, 0)
-		devLabel.BackgroundTransparency = 1
-		devLabel.Text = "⚠ Script đang trong giai đoạn phát triển.\nHiện chỉ mở tính năng Farm Level (NPC/quái gần nhất)."
-		devLabel.TextColor3 = Color3.fromRGB(255, 195, 120)
-		devLabel.Font = Enum.Font.GothamBold
-		devLabel.TextSize = 11
-		devLabel.TextWrapped = true
-		devLabel.TextXAlignment = Enum.TextXAlignment.Left
-		devLabel.Parent = devCard
+		local statusLbl = Instance.new("TextLabel")
+		statusLbl.Size = UDim2.new(1, -16, 1, 0)
+		statusLbl.Position = UDim2.new(0, 8, 0, 0)
+		statusLbl.BackgroundTransparency = 1
+		statusLbl.Text = "Script đang trong giai đoạn phát triển.\nHiện chỉ dùng được tính năng Farm Level."
+		statusLbl.TextColor3 = Color3.fromRGB(255, 195, 120)
+		statusLbl.Font = Enum.Font.GothamBold
+		statusLbl.TextSize = 11
+		statusLbl.TextWrapped = true
+		statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+		statusLbl.Parent = statusBox
 
-		-- Tính năng Farm Level dùng được
-		addToggleRow(pageBloxFruits, "Auto Farm Level (Nearest NPC)", false, function(on)
-			bfStates.AutoFarmLevel = on
+		addToggleRow(pageBloxFruits, "Farm Level", false, function(on)
+			farmActive = on
 			notifyDemo("Blox Fruits Farm Level: " .. (on and "ON" or "OFF"))
 		end)
 
-		addSliderRow(pageBloxFruits, "Farm Scan Range (Studs)", 30, 400, 180, function(val)
-			bfConfig.FarmRange = val
+		addSliderRow(pageBloxFruits, "Farm Range", 40, 400, 200, function(val)
+			farmRange = val
+		end)
+
+		addSliderRow(pageBloxFruits, "Hover Height", 10, 60, 26, function(val)
+			farmHeight = val
 		end)
 	end
 
-	-- Chuyển thẳng sang tab Blox Fruits vừa bật
 	for i, b in ipairs(tabButtons) do
 		b.BackgroundColor3 = Color3.fromRGB(40, 25, 16)
 		b.TextColor3 = Color3.fromRGB(215, 165, 125)
@@ -1170,32 +1180,18 @@ local function openBloxFruitsTab()
 		bloxTabBtn.TextColor3 = Color3.fromRGB(255, 245, 235)
 		pageBloxFruits.Visible = true
 	end
-	notifyDemo("Opened Blox Fruits Tab (In Dev)")
+	notifyDemo("Blox Fruits — Đang phát triển")
 end
 
-local demoGames = {
-	{ Name = "Blox Fruits", Tag = "PLAY", Action = openBloxFruitsTab },
-	{ Name = "Dead Rails Demo", Tag = "PLAY", Action = function()
-		notifyDemo("Dead Rails Demo đang phát triển")
-	end },
-	{ Name = "Parkour Obby Demo", Tag = "TP OBBY", Action = function()
-		local root = getRootPart()
-		if root then root.CFrame = root.CFrame + Vector3.new(0, 60, 0) end
-		notifyDemo("Bay lên test Obby")
-	end },
-	{ Name = "Tycoon Showcase", Tag = "DEMO", Action = function()
-		notifyDemo("Tycoon Showcase đang phát triển")
-	end }
-}
-
-for _, item in ipairs(demoGames) do
-	addActionRow(pageMoreGames, item.Name, item.Tag, function()
-		if item.Action then
-			item.Action()
-		end
-	end)
-end
-
+addActionRow(pageMoreGames, "Blox Fruits", "OPEN", openBloxFruitsTab)
+addActionRow(pageMoreGames, "Dead Rails Demo", "SOON", function()
+	notifyDemo("Dead Rails đang phát triển")
+end)
+addActionRow(pageMoreGames, "Parkour Obby Demo", "TP", function()
+	local root = getRootPart()
+	if root then root.CFrame = root.CFrame + Vector3.new(0, 60, 0) end
+	notifyDemo("Bay lên test Obby")
+end)
 
 
 -- ==========================================
