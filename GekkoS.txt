@@ -1,0 +1,889 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local VirtualUser = game:GetService("VirtualUser")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local camera = workspace.CurrentCamera
+
+-- THAY ASSET ID ẢNH TẮC KÈ CỦA BẠN VÀO ĐÂY (VD: "rbxassetid://1234567890")
+local GECKO_LOGO_ID = "rbxassetid://0"
+
+if playerGui:FindFirstChild("GekkoSHubUI") then
+	playerGui.GekkoSHubUI:Destroy()
+end
+
+-- Trạng thái và thông số
+local config = {
+	WalkSpeed = 16,
+	JumpPower = 50,
+	FlySpeed = 60,
+	FOV = 70
+}
+
+local states = {
+	SpeedBoost = false,
+	HighJump = false,
+	Fly = false,
+	InfiniteJump = false,
+	NoClip = false,
+	SpinBot = false,
+	PlayerESP = false,
+	FullBright = false,
+	NoFog = false,
+	AntiAFK = false
+}
+
+local originalLighting = {
+	Brightness = Lighting.Brightness,
+	ClockTime = Lighting.ClockTime,
+	FogEnd = Lighting.FogEnd,
+	GlobalShadows = Lighting.GlobalShadows
+}
+
+local function getHumanoid()
+	local char = player.Character
+	return char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function getRootPart()
+	local char = player.Character
+	return char and char:FindFirstChild("HumanoidRootPart")
+end
+
+-- Cập nhật lại chỉ số khi hồi sinh
+player.CharacterAdded:Connect(function(character)
+	local humanoid = character:WaitForChild("Humanoid")
+	task.wait(0.2)
+	if states.SpeedBoost then
+		humanoid.WalkSpeed = config.WalkSpeed
+	end
+	if states.HighJump then
+		humanoid.UseJumpPower = true
+		humanoid.JumpPower = config.JumpPower
+	end
+end)
+
+-- Infinite Jump
+UserInputService.JumpRequest:Connect(function()
+	if states.InfiniteJump then
+		local hum = getHumanoid()
+		if hum then
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+	end
+end)
+
+-- Fly Logic
+local flyBodyGyro, flyBodyVelocity
+local function stopFly()
+	if flyBodyGyro then flyBodyGyro:Destroy() flyBodyGyro = nil end
+	if flyBodyVelocity then flyBodyVelocity:Destroy() flyBodyVelocity = nil end
+	local hum = getHumanoid()
+	if hum then hum.PlatformStand = false end
+end
+
+local function startFly()
+	stopFly()
+	local root = getRootPart()
+	local hum = getHumanoid()
+	if not root or not hum then return end
+
+	hum.PlatformStand = true
+	flyBodyGyro = Instance.new("BodyGyro")
+	flyBodyGyro.P = 9e4
+	flyBodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+	flyBodyGyro.CFrame = root.CFrame
+	flyBodyGyro.Parent = root
+
+	flyBodyVelocity = Instance.new("BodyVelocity")
+	flyBodyVelocity.Velocity = Vector3.new(0, 0, 0)
+	flyBodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+	flyBodyVelocity.Parent = root
+end
+
+-- Vòng lặp RenderStepped / Stepped cho Fly, NoClip, SpinBot
+RunService.Stepped:Connect(function()
+	local char = player.Character
+	local root = getRootPart()
+	if not char or not root then return end
+
+	if states.NoClip then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end
+
+	if states.SpinBot then
+		root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(25), 0)
+	end
+
+	if states.Fly and flyBodyGyro and flyBodyVelocity then
+		local moveDir = Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDir += camera.CFrame.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDir -= camera.CFrame.LookVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDir -= camera.CFrame.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDir += camera.CFrame.RightVector end
+		if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDir += Vector3.new(0, 1, 0) end
+		if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir -= Vector3.new(0, 1, 0) end
+
+		flyBodyGyro.CFrame = camera.CFrame
+		flyBodyVelocity.Velocity = (moveDir.Magnitude > 0 and moveDir.Unit or Vector3.zero) * config.FlySpeed
+	end
+end)
+
+-- Player ESP (Highlight + NameTag)
+local espFolder = Instance.new("Folder")
+espFolder.Name = "GekkoESP_Storage"
+
+local function clearESP()
+	for _, item in ipairs(espFolder:GetChildren()) do
+		item:Destroy()
+	end
+end
+
+local function updateESP()
+	clearESP()
+	if not states.PlayerESP then return end
+
+	for _, target in ipairs(Players:GetPlayers()) do
+		if target ~= player and target.Character then
+			local hl = Instance.new("Highlight")
+			hl.Adornee = target.Character
+			hl.FillColor = Color3.fromRGB(235, 115, 35)
+			hl.FillTransparency = 0.55
+			hl.OutlineColor = Color3.fromRGB(255, 200, 120)
+			hl.Parent = espFolder
+
+			local head = target.Character:FindFirstChild("Head")
+			if head then
+				local bill = Instance.new("BillboardGui")
+				bill.Adornee = head
+				bill.Size = UDim2.new(0, 140, 0, 32)
+				bill.StudsOffset = Vector3.new(0, 2.5, 0)
+				bill.AlwaysOnTop = true
+				bill.Parent = espFolder
+
+				local txt = Instance.new("TextLabel")
+				txt.Size = UDim2.new(1, 0, 1, 0)
+				txt.BackgroundTransparency = 1
+				txt.Text = target.DisplayName
+				txt.TextColor3 = Color3.fromRGB(255, 185, 95)
+				txt.TextStrokeTransparency = 0.3
+				txt.Font = Enum.Font.GothamBold
+				txt.TextSize = 12
+				txt.Parent = bill
+			end
+		end
+	end
+end
+
+task.spawn(function()
+	while task.wait(1.5) do
+		if states.PlayerESP then
+			updateESP()
+		end
+	end
+end)
+
+-- Anti AFK
+player.Idled:Connect(function()
+	if states.AntiAFK then
+		VirtualUser:CaptureController()
+		VirtualUser:ClickButton2(Vector2.new())
+	end
+end)
+
+local function applyGeckoLogo(imageLabel, fallbackText)
+	imageLabel.Image = GECKO_LOGO_ID
+	local fallback = Instance.new("TextLabel")
+	fallback.Name = "FallbackTag"
+	fallback.Size = UDim2.new(1, 0, 1, 0)
+	fallback.BackgroundTransparency = 1
+	fallback.Text = fallbackText or "GEKKO"
+	fallback.TextColor3 = Color3.fromRGB(255, 175, 95)
+	fallback.Font = Enum.Font.GothamBlack
+	fallback.TextSize = 10
+	fallback.Visible = (GECKO_LOGO_ID == "" or GECKO_LOGO_ID == "rbxassetid://0")
+	fallback.Parent = imageLabel
+end
+
+-- 1. ScreenGui chính
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "GekkoSHubUI"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = playerGui
+espFolder.Parent = screenGui
+
+-- Thông báo Demo góc dưới phải
+local toastFrame = Instance.new("Frame")
+toastFrame.Size = UDim2.new(0, 250, 0, 36)
+toastFrame.Position = UDim2.new(1, -268, 1, 50)
+toastFrame.BackgroundColor3 = Color3.fromRGB(36, 22, 13)
+toastFrame.BorderSizePixel = 0
+toastFrame.Parent = screenGui
+
+local toastCorner = Instance.new("UICorner")
+toastCorner.CornerRadius = UDim.new(0, 8)
+toastCorner.Parent = toastFrame
+
+local toastStroke = Instance.new("UIStroke")
+toastStroke.Color = Color3.fromRGB(220, 115, 38)
+toastStroke.Thickness = 1.3
+toastStroke.Parent = toastFrame
+
+local toastLabel = Instance.new("TextLabel")
+toastLabel.Size = UDim2.new(1, -16, 1, 0)
+toastLabel.Position = UDim2.new(0, 8, 0, 0)
+toastLabel.BackgroundTransparency = 1
+toastLabel.Text = "Gekko.S hub Ready"
+toastLabel.TextColor3 = Color3.fromRGB(255, 195, 130)
+toastLabel.Font = Enum.Font.GothamBold
+toastLabel.TextSize = 11
+toastLabel.TextXAlignment = Enum.TextXAlignment.Left
+toastLabel.Parent = toastFrame
+
+local toastToken = 0
+local function notifyDemo(msg)
+	toastToken += 1
+	local currentToken = toastToken
+	toastLabel.Text = msg
+	TweenService:Create(
+		toastFrame,
+		TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Position = UDim2.new(1, -268, 1, -54) }
+	):Play()
+
+	task.delay(1.8, function()
+		if currentToken == toastToken then
+			TweenService:Create(
+				toastFrame,
+				TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Position = UDim2.new(1, -268, 1, 50) }
+			):Play()
+		end
+	end)
+end
+
+-- 2. Nút nổi bật/tắt nhanh
+local quickToggle = Instance.new("TextButton")
+quickToggle.Size = UDim2.new(0, 146, 0, 38)
+quickToggle.Position = UDim2.new(0, 18, 0.25, 0)
+quickToggle.BackgroundColor3 = Color3.fromRGB(32, 20, 12)
+quickToggle.Text = ""
+quickToggle.Active = true
+quickToggle.Draggable = true
+quickToggle.Parent = screenGui
+
+Instance.new("UICorner", quickToggle).CornerRadius = UDim.new(0, 9)
+local quickStroke = Instance.new("UIStroke", quickToggle)
+quickStroke.Color = Color3.fromRGB(215, 110, 35)
+quickStroke.Thickness = 1.6
+
+local quickLogo = Instance.new("ImageLabel")
+quickLogo.Size = UDim2.new(0, 28, 0, 28)
+quickLogo.Position = UDim2.new(0, 5, 0.5, -14)
+quickLogo.BackgroundColor3 = Color3.fromRGB(48, 28, 15)
+quickLogo.BorderSizePixel = 0
+quickLogo.ScaleType = Enum.ScaleType.Crop
+quickLogo.Parent = quickToggle
+Instance.new("UICorner", quickLogo).CornerRadius = UDim.new(0, 6)
+applyGeckoLogo(quickLogo, "G")
+
+local quickTitle = Instance.new("TextLabel")
+quickTitle.Size = UDim2.new(1, -40, 1, 0)
+quickTitle.Position = UDim2.new(0, 38, 0, 0)
+quickTitle.BackgroundTransparency = 1
+quickTitle.Text = "Gekko.S hub"
+quickTitle.TextColor3 = Color3.fromRGB(255, 155, 65)
+quickTitle.Font = Enum.Font.GothamBold
+quickTitle.TextSize = 13
+quickTitle.TextXAlignment = Enum.TextXAlignment.Left
+quickTitle.Parent = quickToggle
+
+-- 3. Khung giao diện chính
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 540, 0, 350)
+mainFrame.Position = UDim2.new(0.5, -270, 0.5, -175)
+mainFrame.BackgroundColor3 = Color3.fromRGB(24, 16, 11)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = screenGui
+
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
+local mainStroke = Instance.new("UIStroke", mainFrame)
+mainStroke.Color = Color3.fromRGB(195, 95, 28)
+mainStroke.Thickness = 1.6
+
+-- 4. Topbar
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 44)
+topBar.BackgroundColor3 = Color3.fromRGB(38, 23, 14)
+topBar.BorderSizePixel = 0
+topBar.Parent = mainFrame
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 10)
+
+local topPatch = Instance.new("Frame")
+topPatch.Size = UDim2.new(1, 0, 0, 10)
+topPatch.Position = UDim2.new(0, 0, 1, -10)
+topPatch.BackgroundColor3 = Color3.fromRGB(38, 23, 14)
+topPatch.BorderSizePixel = 0
+topPatch.Parent = topBar
+
+local headerLogo = Instance.new("ImageLabel")
+headerLogo.Size = UDim2.new(0, 32, 0, 32)
+headerLogo.Position = UDim2.new(0, 10, 0.5, -16)
+headerLogo.BackgroundColor3 = Color3.fromRGB(56, 33, 18)
+headerLogo.BorderSizePixel = 0
+headerLogo.ScaleType = Enum.ScaleType.Crop
+headerLogo.Parent = topBar
+Instance.new("UICorner", headerLogo).CornerRadius = UDim.new(0, 7)
+applyGeckoLogo(headerLogo, "G")
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(0, 195, 1, 0)
+titleLabel.Position = UDim2.new(0, 50, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Gekko.S hub  |  v2.0"
+titleLabel.TextColor3 = Color3.fromRGB(255, 148, 55)
+titleLabel.Font = Enum.Font.GothamBlack
+titleLabel.TextSize = 15
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = topBar
+
+local statusBadge = Instance.new("TextLabel")
+statusBadge.Size = UDim2.new(0, 104, 0, 22)
+statusBadge.Position = UDim2.new(1, -146, 0.5, -11)
+statusBadge.BackgroundColor3 = Color3.fromRGB(165, 78, 20)
+statusBadge.Text = "DEMO | 0 ON"
+statusBadge.TextColor3 = Color3.fromRGB(255, 235, 205)
+statusBadge.Font = Enum.Font.GothamBold
+statusBadge.TextSize = 10
+statusBadge.Parent = topBar
+Instance.new("UICorner", statusBadge).CornerRadius = UDim.new(0, 5)
+
+local function updateActiveCounter()
+	local count = 0
+	for _, v in pairs(states) do
+		if v then count += 1 end
+	end
+	statusBadge.Text = "DEMO | " .. count .. " ON"
+end
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 32, 0, 32)
+closeBtn.Position = UDim2.new(1, -38, 0.5, -16)
+closeBtn.BackgroundColor3 = Color3.fromRGB(58, 30, 15)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(255, 155, 70)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 13
+closeBtn.Parent = topBar
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+
+-- 5. Cột Tab bên trái
+local tabColumn = Instance.new("Frame")
+tabColumn.Size = UDim2.new(0, 144, 1, -44)
+tabColumn.Position = UDim2.new(0, 0, 0, 44)
+tabColumn.BackgroundColor3 = Color3.fromRGB(29, 19, 13)
+tabColumn.BorderSizePixel = 0
+tabColumn.Parent = mainFrame
+
+local tabLayout = Instance.new("UIListLayout", tabColumn)
+tabLayout.Padding = UDim.new(0, 6)
+tabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+Instance.new("UIPadding", tabColumn).PaddingTop = UDim.new(0, 10)
+
+local vertLine = Instance.new("Frame")
+vertLine.Size = UDim2.new(0, 1, 1, -44)
+vertLine.Position = UDim2.new(0, 144, 0, 44)
+vertLine.BackgroundColor3 = Color3.fromRGB(115, 55, 18)
+vertLine.BorderSizePixel = 0
+vertLine.Parent = mainFrame
+
+-- 6. Vùng nội dung bên phải
+local contentArea = Instance.new("Frame")
+contentArea.Size = UDim2.new(1, -145, 1, -44)
+contentArea.Position = UDim2.new(0, 145, 0, 44)
+contentArea.BackgroundTransparency = 1
+contentArea.Parent = mainFrame
+
+local tabButtons = {}
+local pages = {}
+
+-- Hàm tạo Toggle
+local function addToggleRow(parent, labelText, initialState, onToggle)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -12, 0, 40)
+	row.BackgroundColor3 = Color3.fromRGB(36, 23, 15)
+	row.BorderSizePixel = 0
+	row.Parent = parent
+
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+	local rowStroke = Instance.new("UIStroke", row)
+	rowStroke.Color = Color3.fromRGB(110, 54, 20)
+	rowStroke.Thickness = 1
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -104, 1, 0)
+	lbl.Position = UDim2.new(0, 12, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.TextColor3 = Color3.fromRGB(240, 205, 170)
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = row
+
+	local toggleBtn = Instance.new("TextButton")
+	toggleBtn.Size = UDim2.new(0, 78, 0, 25)
+	toggleBtn.Position = UDim2.new(1, -88, 0.5, -12.5)
+	toggleBtn.Font = Enum.Font.GothamBold
+	toggleBtn.TextSize = 11
+	toggleBtn.Parent = row
+
+	Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 6)
+	local switchStroke = Instance.new("UIStroke", toggleBtn)
+	switchStroke.Color = Color3.fromRGB(235, 125, 42)
+	switchStroke.Thickness = 1
+
+	local active = initialState or false
+	local function refreshVisual()
+		if active then
+			toggleBtn.BackgroundColor3 = Color3.fromRGB(225, 105, 25)
+			toggleBtn.Text = "ON"
+			toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+		else
+			toggleBtn.BackgroundColor3 = Color3.fromRGB(85, 42, 16)
+			toggleBtn.Text = "OFF"
+			toggleBtn.TextColor3 = Color3.fromRGB(235, 185, 145)
+		end
+	end
+	refreshVisual()
+
+	toggleBtn.MouseButton1Click:Connect(function()
+		active = not active
+		refreshVisual()
+		if onToggle then onToggle(active) end
+		updateActiveCounter()
+	end)
+end
+
+-- Hàm tạo Action Button
+local function addActionRow(parent, labelText, buttonText, onClick)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -12, 0, 40)
+	row.BackgroundColor3 = Color3.fromRGB(36, 23, 15)
+	row.BorderSizePixel = 0
+	row.Parent = parent
+
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+	local rowStroke = Instance.new("UIStroke", row)
+	rowStroke.Color = Color3.fromRGB(110, 54, 20)
+	rowStroke.Thickness = 1
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -104, 1, 0)
+	lbl.Position = UDim2.new(0, 12, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.TextColor3 = Color3.fromRGB(240, 205, 170)
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = row
+
+	local actBtn = Instance.new("TextButton")
+	actBtn.Size = UDim2.new(0, 78, 0, 25)
+	actBtn.Position = UDim2.new(1, -88, 0.5, -12.5)
+	actBtn.BackgroundColor3 = Color3.fromRGB(185, 85, 24)
+	actBtn.Text = buttonText or "RUN"
+	actBtn.TextColor3 = Color3.fromRGB(255, 250, 240)
+	actBtn.Font = Enum.Font.GothamBold
+	actBtn.TextSize = 11
+	actBtn.Parent = row
+
+	Instance.new("UICorner", actBtn).CornerRadius = UDim.new(0, 6)
+
+	actBtn.MouseButton1Click:Connect(function()
+		if onClick then onClick(actBtn) end
+	end)
+end
+
+-- Hàm tạo thanh trượt Slider
+local function addSliderRow(parent, labelText, minVal, maxVal, defaultVal, onChanged)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -12, 0, 52)
+	row.BackgroundColor3 = Color3.fromRGB(36, 23, 15)
+	row.BorderSizePixel = 0
+	row.Parent = parent
+
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+	local rowStroke = Instance.new("UIStroke", row)
+	rowStroke.Color = Color3.fromRGB(110, 54, 20)
+	rowStroke.Thickness = 1
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -80, 0, 24)
+	lbl.Position = UDim2.new(0, 12, 0, 2)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.TextColor3 = Color3.fromRGB(240, 205, 170)
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = row
+
+	local valLabel = Instance.new("TextLabel")
+	valLabel.Size = UDim2.new(0, 60, 0, 24)
+	valLabel.Position = UDim2.new(1, -72, 0, 2)
+	valLabel.BackgroundTransparency = 1
+	valLabel.Text = tostring(defaultVal)
+	valLabel.TextColor3 = Color3.fromRGB(255, 165, 75)
+	valLabel.Font = Enum.Font.GothamBold
+	valLabel.TextSize = 12
+	valLabel.TextXAlignment = Enum.TextXAlignment.Right
+	valLabel.Parent = row
+
+	local track = Instance.new("TextButton")
+	track.Size = UDim2.new(1, -24, 0, 8)
+	track.Position = UDim2.new(0, 12, 0, 34)
+	track.BackgroundColor3 = Color3.fromRGB(62, 34, 18)
+	track.Text = ""
+	track.AutoButtonColor = false
+	track.Parent = row
+	Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+
+	local fill = Instance.new("Frame")
+	local initRatio = math.clamp((defaultVal - minVal) / (maxVal - minVal), 0, 1)
+	fill.Size = UDim2.new(initRatio, 0, 1, 0)
+	fill.BackgroundColor3 = Color3.fromRGB(230, 115, 32)
+	fill.BorderSizePixel = 0
+	fill.Parent = track
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+	local dragging = false
+	local function setFromX(inputX)
+		local rel = math.clamp((inputX - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+		local value = math.floor(minVal + (maxVal - minVal) * rel + 0.5)
+		fill.Size = UDim2.new(rel, 0, 1, 0)
+		valLabel.Text = tostring(value)
+		if onChanged then onChanged(value) end
+	end
+
+	track.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = true
+			setFromX(input.Position.X)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+			setFromX(input.Position.X)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = false
+		end
+	end)
+end
+
+-- Hàm tạo Tab hỗ trợ cuộn dọc
+local function createOrangeTab(name, isFirst)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 126, 0, 32)
+	btn.BackgroundColor3 = isFirst and Color3.fromRGB(185, 85, 24) or Color3.fromRGB(40, 25, 16)
+	btn.Text = name
+	btn.TextColor3 = isFirst and Color3.fromRGB(255, 245, 235) or Color3.fromRGB(215, 165, 125)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 12
+	btn.Parent = tabColumn
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+	local page = Instance.new("ScrollingFrame")
+	page.Name = name .. "Page"
+	page.Size = UDim2.new(1, 0, 1, 0)
+	page.BackgroundTransparency = 1
+	page.BorderSizePixel = 0
+	page.ScrollBarThickness = 4
+	page.ScrollBarImageColor3 = Color3.fromRGB(215, 105, 30)
+	page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.Visible = isFirst
+	page.Parent = contentArea
+
+	local list = Instance.new("UIListLayout", page)
+	list.Padding = UDim.new(0, 7)
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+	local pad = Instance.new("UIPadding", page)
+	pad.PaddingTop = UDim.new(0, 10)
+	pad.PaddingBottom = UDim.new(0, 10)
+
+	table.insert(tabButtons, btn)
+	table.insert(pages, page)
+
+	btn.MouseButton1Click:Connect(function()
+		for i, b in ipairs(tabButtons) do
+			b.BackgroundColor3 = Color3.fromRGB(40, 25, 16)
+			b.TextColor3 = Color3.fromRGB(215, 165, 125)
+			pages[i].Visible = false
+		end
+		btn.BackgroundColor3 = Color3.fromRGB(185, 85, 24)
+		btn.TextColor3 = Color3.fromRGB(255, 245, 235)
+		page.Visible = true
+	end)
+
+	return page
+end
+
+-- ==========================================
+-- TAB 1: PLAYER & MOVEMENT
+-- ==========================================
+local pagePlayer = createOrangeTab("Player", true)
+
+addToggleRow(pagePlayer, "Enable WalkSpeed", false, function(on)
+	states.SpeedBoost = on
+	local hum = getHumanoid()
+	if hum then hum.WalkSpeed = on and config.WalkSpeed or 16 end
+	notifyDemo("WalkSpeed: " .. (on and ("ON (" .. config.WalkSpeed .. ")") or "OFF"))
+end)
+
+addSliderRow(pagePlayer, "WalkSpeed Value", 16, 150, 45, function(val)
+	config.WalkSpeed = val
+	if states.SpeedBoost then
+		local hum = getHumanoid()
+		if hum then hum.WalkSpeed = val end
+	end
+end)
+
+addToggleRow(pagePlayer, "Enable JumpPower", false, function(on)
+	states.HighJump = on
+	local hum = getHumanoid()
+	if hum then
+		hum.UseJumpPower = true
+		hum.JumpPower = on and config.JumpPower or 50
+	end
+	notifyDemo("JumpPower: " .. (on and ("ON (" .. config.JumpPower .. ")") or "OFF"))
+end)
+
+addSliderRow(pagePlayer, "JumpPower Value", 50, 250, 110, function(val)
+	config.JumpPower = val
+	if states.HighJump then
+		local hum = getHumanoid()
+		if hum then
+			hum.UseJumpPower = true
+			hum.JumpPower = val
+		end
+	end
+end)
+
+addToggleRow(pagePlayer, "Infinite Jump (Air Jump)", false, function(on)
+	states.InfiniteJump = on
+	notifyDemo("Infinite Jump: " .. (on and "ON" or "OFF"))
+end)
+
+addToggleRow(pagePlayer, "NoClip (Walk Through Walls)", false, function(on)
+	states.NoClip = on
+	notifyDemo("NoClip: " .. (on and "ON" or "OFF"))
+end)
+
+-- ==========================================
+-- TAB 2: FLIGHT & FUN
+-- ==========================================
+local pageFlight = createOrangeTab("Flight & Fun", false)
+
+addToggleRow(pageFlight, "Fly Mode (WASD + Space/Shift)", false, function(on)
+	states.Fly = on
+	if on then startFly() else stopFly() end
+	notifyDemo("Fly Mode: " .. (on and "ON" or "OFF"))
+end)
+
+addSliderRow(pageFlight, "Fly Speed", 20, 200, 60, function(val)
+	config.FlySpeed = val
+end)
+
+addToggleRow(pageFlight, "SpinBot (Fast Rotate)", false, function(on)
+	states.SpinBot = on
+	notifyDemo("SpinBot: " .. (on and "ON" or "OFF"))
+end)
+
+addActionRow(pageFlight, "Sit Character", "SIT", function()
+	local hum = getHumanoid()
+	if hum then
+		hum.Sit = not hum.Sit
+		notifyDemo("Toggled Sit")
+	end
+end)
+
+addActionRow(pageFlight, "Respawn Character", "RESET", function()
+	local hum = getHumanoid()
+	if hum then
+		hum.Health = 0
+		notifyDemo("Respawning...")
+	end
+end)
+
+-- ==========================================
+-- TAB 3: TELEPORT
+-- ==========================================
+local pageTP = createOrangeTab("Teleport", false)
+local savedCheckpoint = nil
+
+addActionRow(pageTP, "Save Current Position", "SAVE", function(btn)
+	local root = getRootPart()
+	if root then
+		savedCheckpoint = root.CFrame
+		btn.Text = "SAVED"
+		notifyDemo("Checkpoint Saved")
+		task.delay(1, function() if btn then btn.Text = "SAVE" end end)
+	end
+end)
+
+addActionRow(pageTP, "Teleport To Saved Point", "TP", function(btn)
+	local root = getRootPart()
+	if root and savedCheckpoint then
+		root.CFrame = savedCheckpoint + Vector3.new(0, 3, 0)
+		notifyDemo("Teleported To Checkpoint")
+	else
+		btn.Text = "EMPTY"
+		task.delay(1, function() if btn then btn.Text = "TP" end end)
+	end
+end)
+
+addActionRow(pageTP, "Teleport To Random Player", "RANDOM", function()
+	local root = getRootPart()
+	local others = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+			table.insert(others, p)
+		end
+	end
+	if root and #others > 0 then
+		local picked = others[math.random(1, #others)]
+		root.CFrame = picked.Character.HumanoidRootPart.CFrame + Vector3.new(0, 3, 2)
+		notifyDemo("TP -> " .. picked.DisplayName)
+	else
+		notifyDemo("No Other Players Found")
+	end
+end)
+
+addActionRow(pageTP, "Sky Boost (+100 Studs)", "SKY", function()
+	local root = getRootPart()
+	if root then
+		root.CFrame = root.CFrame + Vector3.new(0, 100, 0)
+		notifyDemo("Sky Boost +100")
+	end
+end)
+
+addActionRow(pageTP, "Teleport To SpawnLocation", "SPAWN", function()
+	local root = getRootPart()
+	local spawn = workspace:FindFirstChildOfClass("SpawnLocation")
+	if root and spawn then
+		root.CFrame = spawn.CFrame + Vector3.new(0, 4, 0)
+		notifyDemo("Teleported To Spawn")
+	end
+end)
+
+-- ==========================================
+-- TAB 4: VISUALS & ESP
+-- ==========================================
+local pageVisual = createOrangeTab("Visuals", false)
+
+addToggleRow(pageVisual, "Player Highlight & Name ESP", false, function(on)
+	states.PlayerESP = on
+	if on then updateESP() else clearESP() end
+	notifyDemo("Player ESP: " .. (on and "ON" or "OFF"))
+end)
+
+addToggleRow(pageVisual, "FullBright (Remove Darkness)", false, function(on)
+	states.FullBright = on
+	if on then
+		Lighting.Brightness = 2.5
+		Lighting.ClockTime = 14
+		Lighting.GlobalShadows = false
+	else
+		Lighting.Brightness = originalLighting.Brightness
+		Lighting.ClockTime = originalLighting.ClockTime
+		Lighting.GlobalShadows = originalLighting.GlobalShadows
+	end
+	notifyDemo("FullBright: " .. (on and "ON" or "OFF"))
+end)
+
+addToggleRow(pageVisual, "Remove Fog (Clear View)", false, function(on)
+	states.NoFog = on
+	Lighting.FogEnd = on and 100000 or originalLighting.FogEnd
+	notifyDemo("Remove Fog: " .. (on and "ON" or "OFF"))
+end)
+
+addSliderRow(pageVisual, "Camera Field of View (FOV)", 50, 120, 70, function(val)
+	config.FOV = val
+	camera.FieldOfView = val
+end)
+
+addActionRow(pageVisual, "Set Midnight (00:00)", "NIGHT", function()
+	Lighting.ClockTime = 0
+	notifyDemo("Time: 00:00")
+end)
+
+-- ==========================================
+-- TAB 5: MISC & SYSTEM
+-- ==========================================
+local pageMisc = createOrangeTab("Misc", false)
+
+addToggleRow(pageMisc, "Anti AFK Kick", false, function(on)
+	states.AntiAFK = on
+	notifyDemo("Anti AFK: " .. (on and "ON" or "OFF"))
+end)
+
+addSliderRow(pageMisc, "World Gravity", 20, 196, 196, function(val)
+	workspace.Gravity = val
+end)
+
+addActionRow(pageMisc, "Reset All Stats & Gravity", "FIX ALL", function()
+	states.SpeedBoost = false
+	states.HighJump = false
+	states.Fly = false
+	states.NoClip = false
+	states.SpinBot = false
+	stopFly()
+	workspace.Gravity = 196.2
+	camera.FieldOfView = 70
+	local hum = getHumanoid()
+	if hum then
+		hum.WalkSpeed = 16
+		hum.UseJumpPower = true
+		hum.JumpPower = 50
+	end
+	updateActiveCounter()
+	notifyDemo("All Settings Reset")
+end)
+
+addActionRow(pageMisc, "Hide Menu (Press RightCtrl)", "HIDE", function()
+	mainFrame.Visible = false
+end)
+
+-- Đóng/mở giao diện
+closeBtn.MouseButton1Click:Connect(function()
+	mainFrame.Visible = false
+end)
+
+quickToggle.MouseButton1Click:Connect(function()
+	mainFrame.Visible = not mainFrame.Visible
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if not gameProcessed and input.KeyCode == Enum.KeyCode.RightControl then
+		mainFrame.Visible = not mainFrame.Visible
+	end
+end)
