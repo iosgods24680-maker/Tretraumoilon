@@ -1432,7 +1432,7 @@ local function tryUnlock()
 		quickToggle.Visible = true
 		notifyDemo("Unlocked Gekko.S hub!")
 	else
-		lockStatus.Text = "Sai mật khẩu! Gợi ý: 8888"
+		lockStatus.Text = "Sai mật khẩu!"
 		keyInput.Text = ""
 	end
 end
