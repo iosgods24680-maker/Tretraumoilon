@@ -10,8 +10,12 @@ local playerGui = player:WaitForChild("PlayerGui")
 local camera = workspace.CurrentCamera
 local mouse = player:GetMouse()
 
--- THAY ASSET ID ẢNH TẮC KÈ CỦA BẠN VÀO ĐÂY (VD: "rbxassetid://1234567890")
-local GECKO_LOGO_ID = "rbxassetid://0"
+-- ==========================================
+-- CẤU HÌNH NHANH (SỬA TẠI ĐÂY)
+-- ==========================================
+local HUB_PASSWORD = "8888"
+local DISCORD_INVITE_LINK = "https://discord.gg/your-server-link"
+local GECKO_LOGO_ID = "rbxassetid://0" -- VD: "rbxassetid://1234567890"
 
 if playerGui:FindFirstChild("GekkoSHubUI") then
 	playerGui.GekkoSHubUI:Destroy()
@@ -27,7 +31,7 @@ local config = {
 	Gravity = 196
 }
 
--- Trạng thái các tính năng
+-- Trạng thái tính năng
 local states = {
 	SpeedBoost = false,
 	HighJump = false,
@@ -100,7 +104,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- Fly System (hỗ trợ cả Joystick điện thoại và bàn phím)
+-- Fly System
 local flyBodyGyro, flyBodyVelocity
 local function stopFly()
 	if flyBodyGyro then flyBodyGyro:Destroy() flyBodyGyro = nil end
@@ -128,7 +132,6 @@ local function startFly()
 	flyBodyVelocity.Parent = root
 end
 
--- Vòng lặp chính cho NoClip, AirSwim, SpinBot, Fly, Rainbow
 local hueStep = 0
 RunService.Stepped:Connect(function(_, dt)
 	local char = player.Character
@@ -190,7 +193,7 @@ RunService.Stepped:Connect(function(_, dt)
 	end
 end)
 
--- Freecam đơn giản
+-- Freecam
 local freecamPos = Vector3.zero
 RunService.RenderStepped:Connect(function(dt)
 	if not states.Freecam then return end
@@ -206,7 +209,7 @@ RunService.RenderStepped:Connect(function(dt)
 	camera.CFrame = CFrame.new(freecamPos) * camera.CFrame.Rotation
 end)
 
--- Player ESP (Highlight + Tên + Khoảng cách)
+-- Player ESP
 local espFolder = Instance.new("Folder")
 espFolder.Name = "GekkoESP_Storage"
 
@@ -268,7 +271,6 @@ task.spawn(function()
 	end
 end)
 
--- Anti AFK
 player.Idled:Connect(function()
 	if states.AntiAFK then
 		VirtualUser:CaptureController()
@@ -301,7 +303,7 @@ screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = playerGui
 espFolder.Parent = screenGui
 
--- Crosshair tâm ngắm giữa màn hình
+-- Crosshair
 local crosshairFrame = Instance.new("Frame")
 crosshairFrame.Name = "Crosshair"
 crosshairFrame.Size = UDim2.new(0, 16, 0, 16)
@@ -324,8 +326,8 @@ chV.BorderSizePixel = 0
 
 -- Toast Notification
 local toastFrame = Instance.new("Frame")
-toastFrame.Size = UDim2.new(0, 235, 0, 34)
-toastFrame.Position = UDim2.new(1, -248, 1, 50)
+toastFrame.Size = UDim2.new(0, 240, 0, 34)
+toastFrame.Position = UDim2.new(1, -254, 1, 50)
 toastFrame.BackgroundColor3 = Color3.fromRGB(36, 22, 13)
 toastFrame.BorderSizePixel = 0
 toastFrame.Parent = screenGui
@@ -353,7 +355,7 @@ local function notifyDemo(msg)
 	TweenService:Create(
 		toastFrame,
 		TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Position = UDim2.new(1, -248, 1, -48) }
+		{ Position = UDim2.new(1, -254, 1, -48) }
 	):Play()
 
 	task.delay(1.7, function()
@@ -361,13 +363,221 @@ local function notifyDemo(msg)
 			TweenService:Create(
 				toastFrame,
 				TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-				{ Position = UDim2.new(1, -248, 1, 50) }
+				{ Position = UDim2.new(1, -254, 1, 50) }
 			):Play()
 		end
 	end)
 end
 
--- Nút nổi bật/tắt nhanh
+-- ==========================================
+-- POPUP DISCORD
+-- ==========================================
+local discordPopup = Instance.new("Frame")
+discordPopup.Name = "DiscordPopup"
+discordPopup.Size = UDim2.new(0, 320, 0, 175)
+discordPopup.Position = UDim2.new(0.5, -160, 0.5, -87.5)
+discordPopup.BackgroundColor3 = Color3.fromRGB(28, 18, 12)
+discordPopup.BorderSizePixel = 0
+discordPopup.Visible = false
+discordPopup.ZIndex = 20
+discordPopup.Active = true
+discordPopup.Draggable = true
+discordPopup.Parent = screenGui
+Instance.new("UICorner", discordPopup).CornerRadius = UDim.new(0, 10)
+local dcStroke = Instance.new("UIStroke", discordPopup)
+dcStroke.Color = Color3.fromRGB(225, 115, 35)
+dcStroke.Thickness = 1.8
+
+local dcTitle = Instance.new("TextLabel")
+dcTitle.Size = UDim2.new(1, -46, 0, 36)
+dcTitle.Position = UDim2.new(0, 14, 0, 4)
+dcTitle.BackgroundTransparency = 1
+dcTitle.Text = "Gekko.S hub — Discord"
+dcTitle.TextColor3 = Color3.fromRGB(255, 160, 65)
+dcTitle.Font = Enum.Font.GothamBlack
+dcTitle.TextSize = 14
+dcTitle.TextXAlignment = Enum.TextXAlignment.Left
+dcTitle.ZIndex = 21
+dcTitle.Parent = discordPopup
+
+local dcCloseBtn = Instance.new("TextButton")
+dcCloseBtn.Size = UDim2.new(0, 28, 0, 28)
+dcCloseBtn.Position = UDim2.new(1, -36, 0, 8)
+dcCloseBtn.BackgroundColor3 = Color3.fromRGB(62, 32, 16)
+dcCloseBtn.Text = "X"
+dcCloseBtn.TextColor3 = Color3.fromRGB(255, 175, 95)
+dcCloseBtn.Font = Enum.Font.GothamBold
+dcCloseBtn.TextSize = 12
+dcCloseBtn.ZIndex = 21
+dcCloseBtn.Parent = discordPopup
+Instance.new("UICorner", dcCloseBtn).CornerRadius = UDim.new(0, 6)
+
+local dcDesc = Instance.new("TextLabel")
+dcDesc.Size = UDim2.new(1, -28, 0, 38)
+dcDesc.Position = UDim2.new(0, 14, 0, 42)
+dcDesc.BackgroundTransparency = 1
+dcDesc.Text = "Tham gia cộng đồng / nhận bản cập nhật mới tại link bên dưới:"
+dcDesc.TextColor3 = Color3.fromRGB(235, 195, 155)
+dcDesc.Font = Enum.Font.GothamSemibold
+dcDesc.TextSize = 11
+dcDesc.TextWrapped = true
+dcDesc.TextXAlignment = Enum.TextXAlignment.Left
+dcDesc.ZIndex = 21
+dcDesc.Parent = discordPopup
+
+local dcLinkBox = Instance.new("TextBox")
+dcLinkBox.Size = UDim2.new(1, -28, 0, 30)
+dcLinkBox.Position = UDim2.new(0, 14, 0, 84)
+dcLinkBox.BackgroundColor3 = Color3.fromRGB(42, 26, 16)
+dcLinkBox.Text = DISCORD_INVITE_LINK
+dcLinkBox.ClearTextOnFocus = false
+dcLinkBox.TextEditable = false
+dcLinkBox.TextColor3 = Color3.fromRGB(255, 185, 95)
+dcLinkBox.Font = Enum.Font.GothamBold
+dcLinkBox.TextSize = 11
+dcLinkBox.ZIndex = 21
+dcLinkBox.Parent = discordPopup
+Instance.new("UICorner", dcLinkBox).CornerRadius = UDim.new(0, 6)
+
+local dcCopyBtn = Instance.new("TextButton")
+dcCopyBtn.Size = UDim2.new(1, -28, 0, 34)
+dcCopyBtn.Position = UDim2.new(0, 14, 0, 124)
+dcCopyBtn.BackgroundColor3 = Color3.fromRGB(205, 95, 25)
+dcCopyBtn.Text = "COPY DISCORD LINK"
+dcCopyBtn.TextColor3 = Color3.fromRGB(255, 250, 240)
+dcCopyBtn.Font = Enum.Font.GothamBold
+dcCopyBtn.TextSize = 12
+dcCopyBtn.ZIndex = 21
+dcCopyBtn.Parent = discordPopup
+Instance.new("UICorner", dcCopyBtn).CornerRadius = UDim.new(0, 7)
+
+dcCloseBtn.MouseButton1Click:Connect(function()
+	discordPopup.Visible = false
+end)
+
+dcCopyBtn.MouseButton1Click:Connect(function()
+	if setclipboard then
+		pcall(function() setclipboard(DISCORD_INVITE_LINK) end)
+		dcCopyBtn.Text = "COPIED!"
+		notifyDemo("Copied Discord Link")
+	else
+		dcLinkBox:CaptureFocus()
+		dcCopyBtn.Text = "SELECT LINK ABOVE"
+		notifyDemo("Select link in box to copy")
+	end
+	task.delay(1.5, function()
+		if dcCopyBtn then dcCopyBtn.Text = "COPY DISCORD LINK" end
+	end)
+end)
+
+-- ==========================================
+-- MÀN HÌNH KHÓA MẬT KHẨU (8888)
+-- ==========================================
+local isUnlocked = false
+
+local lockFrame = Instance.new("Frame")
+lockFrame.Name = "KeyLockFrame"
+lockFrame.Size = UDim2.new(0, 320, 0, 200)
+lockFrame.Position = UDim2.new(0.5, -160, 0.5, -100)
+lockFrame.BackgroundColor3 = Color3.fromRGB(25, 16, 11)
+lockFrame.BorderSizePixel = 0
+lockFrame.ZIndex = 15
+lockFrame.Active = true
+lockFrame.Draggable = true
+lockFrame.Parent = screenGui
+Instance.new("UICorner", lockFrame).CornerRadius = UDim.new(0, 10)
+local lockStroke = Instance.new("UIStroke", lockFrame)
+lockStroke.Color = Color3.fromRGB(215, 110, 32)
+lockStroke.Thickness = 1.8
+
+local lockLogo = Instance.new("ImageLabel")
+lockLogo.Size = UDim2.new(0, 34, 0, 34)
+lockLogo.Position = UDim2.new(0, 14, 0, 12)
+lockLogo.BackgroundColor3 = Color3.fromRGB(52, 30, 16)
+lockLogo.BorderSizePixel = 0
+lockLogo.ScaleType = Enum.ScaleType.Crop
+lockLogo.ZIndex = 16
+lockLogo.Parent = lockFrame
+Instance.new("UICorner", lockLogo).CornerRadius = UDim.new(0, 8)
+applyGeckoLogo(lockLogo, "G")
+
+local lockTitle = Instance.new("TextLabel")
+lockTitle.Size = UDim2.new(1, -60, 0, 20)
+lockTitle.Position = UDim2.new(0, 56, 0, 12)
+lockTitle.BackgroundTransparency = 1
+lockTitle.Text = "Gekko.S hub — KEY LOCK"
+lockTitle.TextColor3 = Color3.fromRGB(255, 155, 60)
+lockTitle.Font = Enum.Font.GothamBlack
+lockTitle.TextSize = 14
+lockTitle.TextXAlignment = Enum.TextXAlignment.Left
+lockTitle.ZIndex = 16
+lockTitle.Parent = lockFrame
+
+local lockSub = Instance.new("TextLabel")
+lockSub.Size = UDim2.new(1, -60, 0, 16)
+lockSub.Position = UDim2.new(0, 56, 0, 32)
+lockSub.BackgroundTransparency = 1
+lockSub.Text = "Nhập mật khẩu để mở hub"
+lockSub.TextColor3 = Color3.fromRGB(215, 165, 125)
+lockSub.Font = Enum.Font.GothamSemibold
+lockSub.TextSize = 11
+lockSub.TextXAlignment = Enum.TextXAlignment.Left
+lockSub.ZIndex = 16
+lockSub.Parent = lockFrame
+
+local keyInput = Instance.new("TextBox")
+keyInput.Size = UDim2.new(1, -28, 0, 36)
+keyInput.Position = UDim2.new(0, 14, 0, 62)
+keyInput.BackgroundColor3 = Color3.fromRGB(40, 25, 16)
+keyInput.PlaceholderText = "Nhập mật khẩu (VD: 8888)..."
+keyInput.PlaceholderColor3 = Color3.fromRGB(165, 120, 85)
+keyInput.Text = ""
+keyInput.TextColor3 = Color3.fromRGB(255, 225, 185)
+keyInput.Font = Enum.Font.GothamBold
+keyInput.TextSize = 13
+keyInput.ZIndex = 16
+keyInput.Parent = lockFrame
+Instance.new("UICorner", keyInput).CornerRadius = UDim.new(0, 7)
+
+local unlockBtn = Instance.new("TextButton")
+unlockBtn.Size = UDim2.new(0.58, -18, 0, 34)
+unlockBtn.Position = UDim2.new(0, 14, 0, 108)
+unlockBtn.BackgroundColor3 = Color3.fromRGB(205, 95, 25)
+unlockBtn.Text = "UNLOCK HUB"
+unlockBtn.TextColor3 = Color3.fromRGB(255, 250, 240)
+unlockBtn.Font = Enum.Font.GothamBold
+unlockBtn.TextSize = 12
+unlockBtn.ZIndex = 16
+unlockBtn.Parent = lockFrame
+Instance.new("UICorner", unlockBtn).CornerRadius = UDim.new(0, 7)
+
+local fillKeyBtn = Instance.new("TextButton")
+fillKeyBtn.Size = UDim2.new(0.42, -14, 0, 34)
+fillKeyBtn.Position = UDim2.new(0.58, 4, 0, 108)
+fillKeyBtn.BackgroundColor3 = Color3.fromRGB(58, 34, 18)
+fillKeyBtn.Text = "KEY: 8888"
+fillKeyBtn.TextColor3 = Color3.fromRGB(255, 180, 95)
+fillKeyBtn.Font = Enum.Font.GothamBold
+fillKeyBtn.TextSize = 11
+fillKeyBtn.ZIndex = 16
+fillKeyBtn.Parent = lockFrame
+Instance.new("UICorner", fillKeyBtn).CornerRadius = UDim.new(0, 7)
+
+local lockStatus = Instance.new("TextLabel")
+lockStatus.Size = UDim2.new(1, -28, 0, 24)
+lockStatus.Position = UDim2.new(0, 14, 0, 152)
+lockStatus.BackgroundTransparency = 1
+lockStatus.Text = ""
+lockStatus.TextColor3 = Color3.fromRGB(255, 130, 80)
+lockStatus.Font = Enum.Font.GothamBold
+lockStatus.TextSize = 11
+lockStatus.TextXAlignment = Enum.TextXAlignment.Left
+lockStatus.ZIndex = 16
+lockStatus.Parent = lockFrame
+
+-- ==========================================
+-- NÚT NỔI & KHUNG GIAO DIỆN CHÍNH
+-- ==========================================
 local quickToggle = Instance.new("TextButton")
 quickToggle.Size = UDim2.new(0, 138, 0, 38)
 quickToggle.Position = UDim2.new(1, -154, 0, 14)
@@ -375,6 +585,7 @@ quickToggle.BackgroundColor3 = Color3.fromRGB(32, 20, 12)
 quickToggle.Text = ""
 quickToggle.Active = true
 quickToggle.Draggable = true
+quickToggle.Visible = false
 quickToggle.Parent = screenGui
 Instance.new("UICorner", quickToggle).CornerRadius = UDim.new(0, 9)
 local quickStroke = Instance.new("UIStroke", quickToggle)
@@ -402,14 +613,14 @@ quickTitle.TextSize = 12
 quickTitle.TextXAlignment = Enum.TextXAlignment.Left
 quickTitle.Parent = quickToggle
 
--- Khung giao diện chính + UIScale cho điện thoại
 local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 535, 0, 335)
-mainFrame.Position = UDim2.new(0.5, -267, 0.5, -167)
+mainFrame.Size = UDim2.new(0, 545, 0, 345)
+mainFrame.Position = UDim2.new(0.5, -272.5, 0.5, -172.5)
 mainFrame.BackgroundColor3 = Color3.fromRGB(24, 16, 11)
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
 mainFrame.Draggable = true
+mainFrame.Visible = false
 mainFrame.Parent = screenGui
 Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
 local mainStroke = Instance.new("UIStroke", mainFrame)
@@ -419,9 +630,9 @@ mainStroke.Thickness = 1.6
 local uiScale = Instance.new("UIScale", mainFrame)
 local function updateMobileScale()
 	local vp = camera.ViewportSize
-	local scaleX = (vp.X * 0.9) / 535
-	local scaleY = (vp.Y * 0.84) / 335
-	uiScale.Scale = math.clamp(math.min(scaleX, scaleY, 1), 0.56, 1.05)
+	local scaleX = (vp.X * 0.9) / 545
+	local scaleY = (vp.Y * 0.85) / 345
+	uiScale.Scale = math.clamp(math.min(scaleX, scaleY, 1), 0.55, 1.05)
 end
 updateMobileScale()
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateMobileScale)
@@ -452,19 +663,37 @@ Instance.new("UICorner", headerLogo).CornerRadius = UDim.new(0, 7)
 applyGeckoLogo(headerLogo, "G")
 
 local titleLabel = Instance.new("TextLabel")
-titleLabel.Size = UDim2.new(0, 200, 1, 0)
+titleLabel.Size = UDim2.new(0, 185, 1, 0)
 titleLabel.Position = UDim2.new(0, 48, 0, 0)
 titleLabel.BackgroundTransparency = 1
-titleLabel.Text = "Gekko.S hub  |  PRO"
+titleLabel.Text = "Gekko.S hub"
 titleLabel.TextColor3 = Color3.fromRGB(255, 148, 55)
 titleLabel.Font = Enum.Font.GothamBlack
 titleLabel.TextSize = 14
 titleLabel.TextXAlignment = Enum.TextXAlignment.Left
 titleLabel.Parent = topBar
 
+local discordOpenBtn = Instance.new("TextButton")
+discordOpenBtn.Size = UDim2.new(0, 74, 0, 24)
+discordOpenBtn.Position = UDim2.new(1, -220, 0.5, -12)
+discordOpenBtn.BackgroundColor3 = Color3.fromRGB(68, 38, 18)
+discordOpenBtn.Text = "DISCORD"
+discordOpenBtn.TextColor3 = Color3.fromRGB(255, 185, 105)
+discordOpenBtn.Font = Enum.Font.GothamBold
+discordOpenBtn.TextSize = 10
+discordOpenBtn.Parent = topBar
+Instance.new("UICorner", discordOpenBtn).CornerRadius = UDim.new(0, 5)
+local dcBtnStroke = Instance.new("UIStroke", discordOpenBtn)
+dcBtnStroke.Color = Color3.fromRGB(220, 115, 35)
+dcBtnStroke.Thickness = 1
+
+discordOpenBtn.MouseButton1Click:Connect(function()
+	discordPopup.Visible = not discordPopup.Visible
+end)
+
 local statusBadge = Instance.new("TextLabel")
-statusBadge.Size = UDim2.new(0, 96, 0, 22)
-statusBadge.Position = UDim2.new(1, -138, 0.5, -11)
+statusBadge.Size = UDim2.new(0, 96, 0, 24)
+statusBadge.Position = UDim2.new(1, -138, 0.5, -12)
 statusBadge.BackgroundColor3 = Color3.fromRGB(165, 78, 20)
 statusBadge.Text = "ACTIVE | 0"
 statusBadge.TextColor3 = Color3.fromRGB(255, 235, 205)
@@ -494,7 +723,7 @@ Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
 
 -- Cột Tab bên trái
 local tabColumn = Instance.new("ScrollingFrame")
-tabColumn.Size = UDim2.new(0, 140, 1, -42)
+tabColumn.Size = UDim2.new(0, 142, 1, -42)
 tabColumn.Position = UDim2.new(0, 0, 0, 42)
 tabColumn.BackgroundColor3 = Color3.fromRGB(29, 19, 13)
 tabColumn.BorderSizePixel = 0
@@ -512,15 +741,15 @@ tabPad.PaddingBottom = UDim.new(0, 8)
 
 local vertLine = Instance.new("Frame")
 vertLine.Size = UDim2.new(0, 1, 1, -42)
-vertLine.Position = UDim2.new(0, 140, 0, 42)
+vertLine.Position = UDim2.new(0, 142, 0, 42)
 vertLine.BackgroundColor3 = Color3.fromRGB(115, 55, 18)
 vertLine.BorderSizePixel = 0
 vertLine.Parent = mainFrame
 
 -- Vùng nội dung bên phải
 local contentArea = Instance.new("Frame")
-contentArea.Size = UDim2.new(1, -141, 1, -42)
-contentArea.Position = UDim2.new(0, 141, 0, 42)
+contentArea.Size = UDim2.new(1, -143, 1, -42)
+contentArea.Position = UDim2.new(0, 143, 0, 42)
 contentArea.BackgroundTransparency = 1
 contentArea.Parent = mainFrame
 
@@ -708,7 +937,7 @@ end
 
 local function createOrangeTab(name, isFirst)
 	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(0, 122, 0, 33)
+	btn.Size = UDim2.new(0, 124, 0, 32)
 	btn.BackgroundColor3 = isFirst and Color3.fromRGB(185, 85, 24) or Color3.fromRGB(40, 25, 16)
 	btn.Text = name
 	btn.TextColor3 = isFirst and Color3.fromRGB(255, 245, 235) or Color3.fromRGB(215, 165, 125)
@@ -755,9 +984,73 @@ local function createOrangeTab(name, isFirst)
 end
 
 -- ==========================================
+-- TAB 0: PLAYER INFO (THÔNG TIN NGƯỜI DÙNG HUB)
+-- ==========================================
+local pageInfo = createOrangeTab("Player Info", true)
+
+local infoCard = Instance.new("Frame")
+infoCard.Size = UDim2.new(1, -12, 0, 126)
+infoCard.BackgroundColor3 = Color3.fromRGB(36, 23, 15)
+infoCard.BorderSizePixel = 0
+infoCard.Parent = pageInfo
+Instance.new("UICorner", infoCard).CornerRadius = UDim.new(0, 8)
+local infoStroke = Instance.new("UIStroke", infoCard)
+infoStroke.Color = Color3.fromRGB(165, 82, 24)
+infoStroke.Thickness = 1.2
+
+local avatarImg = Instance.new("ImageLabel")
+avatarImg.Size = UDim2.new(0, 72, 0, 72)
+avatarImg.Position = UDim2.new(0, 12, 0, 14)
+avatarImg.BackgroundColor3 = Color3.fromRGB(52, 31, 17)
+avatarImg.BorderSizePixel = 0
+avatarImg.Parent = infoCard
+Instance.new("UICorner", avatarImg).CornerRadius = UDim.new(1, 0)
+local avStroke = Instance.new("UIStroke", avatarImg)
+avStroke.Color = Color3.fromRGB(235, 125, 42)
+avStroke.Thickness = 1.5
+
+task.spawn(function()
+	local ok, content = pcall(function()
+		return Players:GetUserThumbnailAsync(
+			player.UserId,
+			Enum.ThumbnailType.HeadShot,
+			Enum.ThumbnailSize.Size150x150
+		)
+	end)
+	if ok and content then
+		avatarImg.Image = content
+	end
+end)
+
+local platformText = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and "Mobile (Touch)" or "PC / Desktop"
+
+local infoText = Instance.new("TextLabel")
+infoText.Size = UDim2.new(1, -98, 1, -12)
+infoText.Position = UDim2.new(0, 92, 0, 6)
+infoText.BackgroundTransparency = 1
+infoText.Text = string.format(
+	"Display: %s\nUsername: @%s\nUserId: %d\nAccount Age: %d days\nDevice: %s",
+	player.DisplayName,
+	player.Name,
+	player.UserId,
+	player.AccountAge,
+	platformText
+)
+infoText.TextColor3 = Color3.fromRGB(245, 210, 175)
+infoText.Font = Enum.Font.GothamSemibold
+infoText.TextSize = 11
+infoText.TextXAlignment = Enum.TextXAlignment.Left
+infoText.TextYAlignment = Enum.TextYAlignment.Top
+infoText.Parent = infoCard
+
+addActionRow(pageInfo, "Open Discord Popup", "DISCORD", function()
+	discordPopup.Visible = true
+end)
+
+-- ==========================================
 -- TAB 1: MOVEMENT
 -- ==========================================
-local pageMove = createOrangeTab("Movement", true)
+local pageMove = createOrangeTab("Movement", false)
 
 addToggleRow(pageMove, "Enable WalkSpeed", false, function(on)
 	states.SpeedBoost = on
@@ -893,7 +1186,7 @@ addActionRow(pageFun, "Respawn Character", "RESET", function()
 end)
 
 -- ==========================================
--- TAB 3: TELEPORT (MULTI-SLOTS)
+-- TAB 3: TELEPORT
 -- ==========================================
 local pageTP = createOrangeTab("Teleport", false)
 local checkpoints = { nil, nil, nil }
@@ -1130,16 +1423,47 @@ addActionRow(pageSys, "Hide Menu Window", "HIDE", function()
 	mainFrame.Visible = false
 end)
 
+-- Xử lý mở khóa mật khẩu 8888
+local function tryUnlock()
+	if keyInput.Text == HUB_PASSWORD then
+		isUnlocked = true
+		lockFrame.Visible = false
+		mainFrame.Visible = true
+		quickToggle.Visible = true
+		notifyDemo("Unlocked Gekko.S hub!")
+	else
+		lockStatus.Text = "Sai mật khẩu! Gợi ý: 8888"
+		keyInput.Text = ""
+	end
+end
+
+unlockBtn.MouseButton1Click:Connect(tryUnlock)
+keyInput.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		tryUnlock()
+	end
+end)
+
+fillKeyBtn.MouseButton1Click:Connect(function()
+	keyInput.Text = HUB_PASSWORD
+	tryUnlock()
+end)
+
+-- Đóng/mở hub sau khi đã mở khóa
 closeBtn.MouseButton1Click:Connect(function()
-	mainFrame.Visible = false
+	if isUnlocked then
+		mainFrame.Visible = false
+	end
 end)
 
 quickToggle.MouseButton1Click:Connect(function()
-	mainFrame.Visible = not mainFrame.Visible
+	if isUnlocked then
+		mainFrame.Visible = not mainFrame.Visible
+	end
 end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if not gameProcessed and input.KeyCode == Enum.KeyCode.RightControl then
+	if not gameProcessed and isUnlocked and input.KeyCode == Enum.KeyCode.RightControl then
 		mainFrame.Visible = not mainFrame.Visible
 	end
 end)
